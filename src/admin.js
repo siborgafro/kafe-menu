@@ -1,6 +1,6 @@
 import {
   DEMO, supabase, loadMenu, saveCategory, deleteCategory, saveItem, deleteItem,
-  currentUser, signIn, signOut, isStaff, demoReset,
+  currentUser, signIn, signOut, isStaff, demoReset, formatPrice,
 } from './data.js'
 import { CAFE_NAME } from './config.js'
 import { MOODS } from './demo-menu.js'
@@ -184,8 +184,8 @@ function itemForm(item, categoryId, onChanged) {
           moods: [...form.querySelectorAll('input[name=mood]:checked')].map((c) => c.value),
           pairs_with: form.elements.pairs_with.value || null,
         })
-        if (isNew) onChanged()
-        else flash(status, 'Kaydedildi')
+        if (isNew) onChanged(name)
+        else { flash(status, 'Kaydedildi'); paintSummary() }
       } catch (err) {
         flash(status, '')
         alertError(err)
@@ -202,31 +202,47 @@ function itemForm(item, categoryId, onChanged) {
   })
 
   const thumb = item.image_url
-    ? el('img', { src: item.image_url, alt: '', class: 'thumb', width: 64, height: 64 })
+    ? el('img', { src: item.image_url, alt: '', class: 'thumb', width: 48, height: 48 })
     : el('span', { class: 'thumb', 'aria-hidden': 'true' })
-  return el('li', { class: 'admin-item' }, thumb, form)
+  if (isNew) return el('li', { class: 'admin-item is-new' }, el('h3', { class: 'new-title' }, 'Yeni ürün'), form)
+
+  // Kapalıyken tek satır: görsel, ad, fiyat, durum. Dokununca düzenleme formu açılır.
+  const sName = el('span', { class: 'row-name' })
+  const sPrice = el('span', { class: 'row-price' })
+  const sTag = el('span', { class: 'row-tag' })
+  function paintSummary() {
+    sName.textContent = form.elements.name.value.trim() || item.name
+    const pr = parsePrice(form.elements.price.value)
+    sPrice.textContent = pr.ok && pr.value != null ? formatPrice(pr.value) : 'Fiyat yok'
+    const on = form.elements.is_available.checked
+    sTag.textContent = on ? '' : 'Tükendi'
+    sTag.hidden = on
+  }
+  paintSummary()
+  return el('li', {},
+    el('details', { class: 'admin-item' },
+      el('summary', {}, thumb, sName, sTag, sPrice, el('span', { class: 'row-chev', 'aria-hidden': 'true' })),
+      form))
 }
 
 function categoryBlock(cat, refresh) {
   const list = el('ul', { class: 'admin-items' }, ...cat.items.map((it) => itemForm(it, cat.id, refresh)))
-  const addBtn = el('button', { class: 'btn', type: 'button' }, '+ Bu kategoriye ürün ekle')
+  const addBtn = el('button', { class: 'btn btn-primary', type: 'button' }, '+ Ürün ekle')
   addBtn.addEventListener('click', () => {
     const nextPos = Math.max(0, ...cat.items.map((i) => i.position)) + 1
-    const li = itemForm({ position: nextPos, is_available: true }, cat.id, refresh)
-    list.append(li)
+    const li = itemForm({ position: nextPos, is_available: true }, cat.id, () => refresh())
+    list.prepend(li)
     addBtn.hidden = true
     li.querySelector('input').focus()
   })
 
   const status = el('span', { class: 'saved', role: 'status', 'aria-live': 'polite' })
-  const head = el('form', { novalidate: true, 'aria-label': `Kategori: ${cat.name}` },
-    el('header', {},
-      field({ label: 'Kategori adı', name: 'name', value: cat.name, required: true, cls: 'grow', attrs: { maxlength: 60 } }),
-      field({ label: 'Sıra', name: 'position', type: 'number', value: cat.position, cls: 'pos', attrs: { step: 1 } }),
-      el('button', { class: 'btn', type: 'submit' }, 'Kaydet'),
-      el('button', { class: 'btn btn-danger', type: 'button', 'data-action': 'delete' }, 'Kategoriyi sil'),
-      status,
-    ),
+  const head = el('form', { class: 'cat-form', novalidate: true, 'aria-label': `Kategori ayarları: ${cat.name}` },
+    field({ label: 'Kategori adı', name: 'name', value: cat.name, required: true, cls: 'grow', attrs: { maxlength: 60 } }),
+    field({ label: 'Sıra', name: 'position', type: 'number', value: cat.position, cls: 'pos', attrs: { step: 1 } }),
+    el('button', { class: 'btn', type: 'submit' }, 'Kaydet'),
+    el('button', { class: 'btn btn-danger', type: 'button', 'data-action': 'delete' }, 'Kategoriyi sil'),
+    status,
   )
   head.addEventListener('submit', async (e) => {
     e.preventDefault()
@@ -235,7 +251,7 @@ function categoryBlock(cat, refresh) {
     await busy(head.querySelector('[type=submit]'), async () => {
       try {
         await saveCategory({ id: cat.id, name, position: parsePos(head.elements.position.value) })
-        flash(status, 'Kaydedildi')
+        refresh()
       } catch (err) { alertError(err) }
     })
   })
@@ -245,11 +261,17 @@ function categoryBlock(cat, refresh) {
     const warn = n ? ` İçindeki ${n} ürün de silinir.` : ''
     if (!await ask(`"${cat.name}" kategorisi silinsin mi?${warn} Bu geri alınamaz.`)) return
     await busy(btn, async () => {
-      try { await deleteCategory(cat.id); refresh() } catch (err) { alertError(err) }
+      try { await deleteCategory(cat.id); ACTIVE = null; refresh() } catch (err) { alertError(err) }
     })
   })
 
-  return el('section', { class: 'admin-cat' }, head, list, el('div', { class: 'admin-add' }, addBtn))
+  const empty = cat.items.length ? null : el('p', { class: 'state' }, 'Bu kategoride henüz ürün yok.')
+  return el('section', { class: 'admin-cat', id: `panel-${cat.id}`, role: 'tabpanel', 'aria-labelledby': `tab-${cat.id}` },
+    el('header', { class: 'cat-head' },
+      el('h2', {}, cat.name, el('span', { class: 'count' }, `${cat.items.length} ürün`)),
+      addBtn),
+    list, empty,
+    el('details', { class: 'cat-settings' }, el('summary', {}, 'Kategori ayarları (ad, sıra, silme)'), head))
 }
 
 function newCategoryForm(nextPos, refresh) {
@@ -262,7 +284,7 @@ function newCategoryForm(nextPos, refresh) {
     const name = form.elements.name.value.trim()
     if (!setError(form, 'name', name ? '' : 'Kategori adı gerekli.')) return
     await busy(form.querySelector('button'), async () => {
-      try { await saveCategory({ name, position: nextPos }); refresh() } catch (err) { alertError(err) }
+      try { await saveCategory({ name, position: nextPos }); ACTIVE = { name }; refresh() } catch (err) { alertError(err) }
     })
   })
   return form
@@ -277,6 +299,10 @@ function alertError(err) {
   }
 }
 
+// Seçili kategori sayfa yenilense de korunur (sekme kapanınca unutulur)
+let ACTIVE = (() => { try { return JSON.parse(sessionStorage.getItem('kafe-panel-cat')) } catch { return null } })()
+const remember = (v) => { ACTIVE = v; try { sessionStorage.setItem('kafe-panel-cat', JSON.stringify(v)) } catch {} }
+
 async function renderEditor() {
   pageMsg = msgBox()
   const refresh = () => renderEditor()
@@ -289,13 +315,50 @@ async function renderEditor() {
     return alertError(err)
   }
   const nextPos = Math.max(0, ...cats.map((c) => c.position)) + 1
+  const NEW = '__yeni__'
+  let current = ACTIVE?.new ? NEW
+    : (cats.find((c) => c.id === ACTIVE?.id) ?? cats.find((c) => c.name === ACTIVE?.name) ?? cats[0])?.id ?? NEW
+
+  const tabs = el('div', { class: 'cat-tabs', role: 'tablist', 'aria-label': 'Kategoriler' })
+  const panel = el('div')
+  function show(id, focus = false) {
+    current = id
+    remember(id === NEW ? { new: true } : { id })
+    for (const t of tabs.children) {
+      const on = t.dataset.id === id
+      t.setAttribute('aria-selected', String(on))
+      t.tabIndex = on ? 0 : -1
+      if (on && focus) t.focus()
+      if (on) t.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    }
+    const cat = cats.find((c) => c.id === id)
+    panel.replaceChildren(cat ? categoryBlock(cat, refresh)
+      : el('section', { class: 'admin-cat', role: 'tabpanel', 'aria-labelledby': 'tab-new' },
+          el('header', { class: 'cat-head' }, el('h2', {}, 'Yeni kategori')),
+          newCategoryForm(nextPos, refresh)))
+  }
+  const tab = (id, label, count) => el('button', {
+    type: 'button', role: 'tab', id: id === NEW ? 'tab-new' : `tab-${id}`, 'data-id': id,
+    'aria-controls': id === NEW ? null : `panel-${id}`, onclick: () => show(id),
+  }, label, count == null ? null : el('span', { class: 'count' }, String(count)))
+  tabs.append(...cats.map((c) => tab(c.id, c.name, c.items.length)), tab(NEW, '+ Kategori'))
+  // Ok tuşlarıyla sekmeler arasında gezinme
+  tabs.addEventListener('keydown', (e) => {
+    const list = [...tabs.children]
+    const i = list.findIndex((t) => t.dataset.id === current)
+    const j = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? list.length - 1 : null
+    if (j == null) return
+    e.preventDefault()
+    show(list[(j + list.length) % list.length].dataset.id, true)
+  })
+
   app.replaceChildren(
     pageMsg,
-    el('p', { class: 'state', style: 'padding:0 0 1rem;text-align:left' },
-      'Her ürünü kendi "Kaydet" düğmesiyle kaydedin. Sıra numarası küçük olan üstte görünür. Fiyatı boş bırakılan ürünlerde menüde "Fiyat sorunuz" yazar.'),
-    ...cats.map((c) => categoryBlock(c, refresh)),
-    newCategoryForm(nextPos, refresh),
+    tabs,
+    el('p', { class: 'hint' }, 'Bir ürüne dokunun, düzenleyip "Kaydet"e basın. Sıra numarası küçük olan menüde üstte görünür.'),
+    panel,
   )
+  show(current)
 }
 
 // ---------- Akış ----------
