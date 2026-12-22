@@ -136,13 +136,27 @@ $('#orderbar').addEventListener('click', () => { renderOrderSheet('list'); order
 const sheet = $('#sheet')
 function openItem(item) {
   const pair = item.pairs_with ? byId.get(item.pairs_with) : null
+  // Adet seçimi: önce kaç tane, sonra tek dokunuşla masaya
+  let qty = 1
+  const qtyOut = el('output', { 'aria-live': 'polite' }, '1')
   const addBtn = el('button', { type: 'button', class: 'btn-main add' })
-  const paintAdd = () => {
+  const note = el('p', { class: 'added', role: 'status', 'aria-live': 'polite' })
+  const minus = el('button', { type: 'button', 'aria-label': 'Bir azalt' }, icon(ICON_MINUS))
+  const plus = el('button', { type: 'button', 'aria-label': 'Bir arttır' }, icon(ICON_PLUS))
+  const paint = () => {
+    qtyOut.textContent = String(qty)
+    minus.disabled = qty <= 1
+    plus.disabled = qty >= 20
+    const total = formatPrice((Number(item.price) || 0) * qty)
+    addBtn.replaceChildren(`${qty} adet ekle`, item.price != null ? ` · ${total}` : '')
     const q = order[item.id] || 0
-    addBtn.replaceChildren(icon(ICON_PLUS), q ? `Bir tane daha (masada ${q})` : 'Masama ekle')
+    note.textContent = q ? `Masanda ${q} adet var.` : ''
   }
-  addBtn.addEventListener('click', () => { addToOrder(item.id); paintAdd() })
-  paintAdd()
+  minus.addEventListener('click', () => { qty = Math.max(1, qty - 1); paint() })
+  plus.addEventListener('click', () => { qty = Math.min(20, qty + 1); paint() })
+  addBtn.addEventListener('click', () => { addToOrder(item.id, qty); qty = 1; paint() })
+  const qtyPicker = el('div', { class: 'stepper qty', role: 'group', 'aria-label': 'Adet' }, minus, qtyOut, plus)
+  paint()
 
   const spec = strengthNode(item)
   $('#sheet-body').replaceChildren(
@@ -156,7 +170,9 @@ function openItem(item) {
       spec ? el('div', { class: 'specs' }, spec) : null,
       el('div', { class: 'sheet-buy' },
         priceNode(item),
-        item.is_available ? addBtn : el('span', { class: 'soldout-tag' }, 'Şu an tükendi')),
+        item.is_available ? qtyPicker : el('span', { class: 'soldout-tag' }, 'Şu an tükendi')),
+      item.is_available ? addBtn : null,
+      item.is_available ? note : null,
       pair ? el('button', { type: 'button', class: 'pair glass', onclick: () => openItem(pair) },
         img(pair),
         el('span', { class: 'txt' }, el('span', { class: 'pair-k' }, 'Yanına iyi gider'), el('span', { class: 'name' }, pair.name)),

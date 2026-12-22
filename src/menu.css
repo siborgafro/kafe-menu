@@ -303,3 +303,10 @@ footer .fine { color: var(--muted); font-size: 12.5px; text-align: center; margi
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* Ürün penceresinde adet seçimi */
+.stepper.qty button { width: 40px; height: 40px; }
+.stepper.qty output { min-width: 28px; font-size: 18px; }
+.stepper button:disabled { opacity: .35; cursor: default; }
+.btn-main.add { width: 100%; margin-top: 4px; }
+.added { color: var(--muted); font-size: 14px; text-align: center; min-height: 1.2em; margin: 2px 0 0; }
