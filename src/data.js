@@ -69,7 +69,7 @@ export function demoReset() {
   try { localStorage.removeItem(DEMO_KEY) } catch { /* yoksay */ }
 }
 
-const byPos = (a, b) => a.position - b.position || a.name.localeCompare(b.name, 'tr')
+export const byPos = (a, b) => a.position - b.position || a.name.localeCompare(b.name, 'tr')
 
 // Menü: kategoriler, her birinde sıralı ürünler
 export async function loadMenu() {

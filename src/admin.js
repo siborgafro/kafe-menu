@@ -1,6 +1,6 @@
 import {
   DEMO, supabase, loadMenu, saveCategory, deleteCategory, saveItem, deleteItem,
-  currentUser, signIn, signOut, isStaff, demoReset, formatPrice,
+  currentUser, signIn, signOut, isStaff, demoReset, formatPrice, byPos,
 } from './data.js'
 import { CAFE_NAME } from './config.js'
 import { MOODS } from './demo-menu.js'
@@ -170,7 +170,7 @@ function itemForm(item, categoryId, onChanged) {
     if (!setError(form, 'price', price.ok ? '' : 'Fiyatı sayı olarak yazın (örn. 85 ya da 85,50).')) return
     await busy(form.querySelector('[type=submit]'), async () => {
       try {
-        await saveItem({
+        const saved = {
           id: item.id,
           category_id: categoryId,
           name,
@@ -183,9 +183,14 @@ function itemForm(item, categoryId, onChanged) {
           strength: form.elements.strength.value === '' ? null : Number(form.elements.strength.value),
           moods: [...form.querySelectorAll('input[name=mood]:checked')].map((c) => c.value),
           pairs_with: form.elements.pairs_with.value || null,
-        })
-        if (isNew) onChanged(name)
-        else { flash(status, 'Kaydedildi'); paintSummary() }
+        }
+        await saveItem(saved)
+        if (isNew) return onChanged(name)
+        // Bellekteki ürünü de güncelle: sekme değişince form buradan yeniden çizilir,
+        // eski kalırsa sonraki kayıt yeni fiyatı eskisiyle ezer.
+        Object.assign(item, saved)
+        flash(status, 'Kaydedildi')
+        paintSummary()
       } catch (err) {
         flash(status, '')
         alertError(err)
@@ -332,6 +337,7 @@ async function renderEditor() {
       if (on) t.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     }
     const cat = cats.find((c) => c.id === id)
+    cat?.items.sort(byPos) // sıra numarası kaydedilmiş olabilir
     panel.replaceChildren(cat ? categoryBlock(cat, refresh)
       : el('section', { class: 'admin-cat', role: 'tabpanel', 'aria-labelledby': 'tab-new' },
           el('header', { class: 'cat-head' }, el('h2', {}, 'Yeni kategori')),
