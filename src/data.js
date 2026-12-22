@@ -55,10 +55,11 @@ function demoSeed() {
 
 function demoLoad() {
   try {
-    if (memoryDb) return memoryDb
+    // Önce ortak kayıt: panel başka sekmede değiştirdiyse menü de görsün
     const raw = localStorage.getItem(DEMO_KEY)
     if (raw) return JSON.parse(raw)
   } catch { /* bozuk kayıt: yeniden tohumla */ }
+  if (memoryDb) return memoryDb
   const seed = demoSeed()
   demoSave(seed)
   return seed
@@ -157,6 +158,21 @@ export async function saveItem(item) {
     : supabase.from('items').insert(fields)
   const { error } = await q
   if (error) throw error
+}
+
+// Hızlı düzenleme: yalnız verilen alanı yazar, başka personelin o sıradaki değişikliğini ezmez
+export async function patchItem(id, patch) {
+  if (DEMO) {
+    const db = demoLoad()
+    const it = db.items.find((x) => x.id === id)
+    if (!it) throw new Error('Ürün bulunamadı, sayfayı yenileyin.')
+    Object.assign(it, patch)
+    return demoSave(db)
+  }
+  const { data, error } = await supabase.from('items').update(patch).eq('id', id).select('id')
+  if (error) throw error
+  // RLS yetkisiz yazmayı hata vermeden 0 satırla geçer; kaydedilmiş sanılmasın
+  if (!data.length) throw new Error('Kaydedilemedi: ürün silinmiş ya da yetki yok.')
 }
 
 export async function deleteItem(id) {

@@ -284,3 +284,24 @@ details.admin-item > form { padding: 1rem; }
 .content-fields .check input { flex: none; }
 .content-fields small { color: var(--muted); }
 .row-tag.missing { color: var(--notice-ink); background: var(--notice-bg); border-color: var(--line); white-space: nowrap; }
+
+/* Hızlı düzenleme: satırda fiyat ve satış durumu; tam form açıkken gizli */
+.quick { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; padding: 0 1rem 0.75rem calc(1rem + 48px + 0.75rem); }
+details.admin-item[open] + .quick { display: none; }
+.q-cur { color: var(--muted); margin-right: -0.125rem; }
+.q-price { width: 5.5rem; min-height: 2.75rem; padding: 0.375rem 0.625rem; background: #fff; border: 1px solid #cdbda6; border-radius: var(--r-md); font: inherit; font-weight: 500; font-variant-numeric: tabular-nums; }
+.q-price[aria-invalid='true'] { border-color: var(--danger); }
+.quick .btn { min-height: 2.75rem; }
+.q-sale { min-width: 5.5rem; color: var(--ok); }
+.q-sale[aria-checked='false'] { color: var(--danger); background: #fbeaea; border-color: #efc7c7; }
+.quick .saved { font-size: 0.8125rem; color: var(--ok); }
+.q-price[aria-invalid='true'] ~ .saved { color: var(--danger); }
+.quick .saved:empty { display: none; }
+@media (min-width: 720px) {
+  .admin-items > li { position: relative; }
+  .quick { position: absolute; top: 0; right: 3rem; height: 4.25rem; padding: 0; flex-direction: row; flex-wrap: nowrap; }
+  .quick .saved { order: -1; }
+  details.admin-item:not([open]) > summary { padding-right: 1rem; min-height: 4.25rem; }
+  details.admin-item:not([open]) .row-name { max-width: calc(100% - 26rem); }
+  details.admin-item:not([open]) .row-chev { margin-left: auto; }
+}

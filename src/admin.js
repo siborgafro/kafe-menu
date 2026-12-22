@@ -1,6 +1,6 @@
 import {
-  DEMO, supabase, loadMenu, saveCategory, deleteCategory, saveItem, deleteItem,
-  currentUser, signIn, signOut, isStaff, demoReset, formatPrice, byPos,
+  DEMO, supabase, loadMenu, saveCategory, deleteCategory, saveItem, patchItem, deleteItem,
+  currentUser, signIn, signOut, isStaff, demoReset, byPos,
 } from './data.js'
 import { CAFE_NAME } from './config.js'
 import { MOODS } from './demo-menu.js'
@@ -249,25 +249,63 @@ function itemForm(item, categoryId, onChanged) {
     : el('span', { class: 'thumb', 'aria-hidden': 'true' })
   if (isNew) return el('li', { class: 'admin-item is-new' }, el('h3', { class: 'new-title' }, 'Yeni ürün'), form)
 
-  // Kapalıyken tek satır: görsel, ad, fiyat, durum. Dokununca düzenleme formu açılır.
+  // Kapalıyken: görsel, ad, hızlı fiyat ve satış durumu. Ada dokununca tam form açılır.
   const sName = el('span', { class: 'row-name' })
-  const sPrice = el('span', { class: 'row-price' })
-  const sTag = el('span', { class: 'row-tag' })
   const sMissing = el('span', { class: 'row-tag missing' }, 'İçerik eksik')
+  const priceText = () => (item.price == null ? '' : String(item.price).replace('.', ','))
+  const qPrice = el('input', { class: 'q-price', inputmode: 'decimal', autocomplete: 'off', placeholder: 'Fiyat yok', 'aria-label': `${item.name} fiyatı (₺)` })
+  const qSave = el('button', { type: 'submit', class: 'btn btn-primary q-save', hidden: true }, 'Kaydet')
+  const qSale = el('button', { type: 'button', class: 'btn q-sale', role: 'switch', 'aria-label': `${item.name} satışta` })
+  const qStatus = el('span', { class: 'saved', role: 'status', 'aria-live': 'polite' })
+  const quick = el('form', { class: 'quick', novalidate: true, 'aria-label': `Hızlı düzenle: ${item.name}` },
+    el('span', { class: 'q-cur', 'aria-hidden': 'true' }, '₺'), qPrice, qSave, qSale, qStatus)
+  async function patch(change, button) {
+    await busy(button, async () => {
+      try {
+        await patchItem(item.id, change)
+        Object.assign(item, change)
+        // Tam formdaki aynı alan da güncellensin, yoksa sonraki kayıt eskisini geri yazar
+        if ('price' in change) form.elements.price.value = item.price ?? ''
+        if ('is_available' in change) form.elements.is_available.checked = item.is_available
+        const typed = 'price' in change ? null : qPrice.value
+        paintSummary()
+        if (typed !== null && typed !== qPrice.value) { qPrice.value = typed; qSave.hidden = false }
+        flash(qStatus, 'Kaydedildi')
+      } catch (err) { alertError(err) }
+    })
+  }
+  qPrice.addEventListener('input', () => {
+    qSave.hidden = qPrice.value.trim() === priceText()
+    qPrice.setAttribute('aria-invalid', 'false')
+    qStatus.textContent = ''
+  })
+  quick.addEventListener('submit', (e) => {
+    e.preventDefault()
+    if (qSave.hidden) return
+    const p = parsePrice(qPrice.value)
+    if (!p.ok) {
+      qPrice.setAttribute('aria-invalid', 'true')
+      qStatus.textContent = 'Örn. 85 ya da 85,50'
+      return qPrice.focus()
+    }
+    patch({ price: p.value }, qSave)
+  })
+  qSale.addEventListener('click', () => patch({ is_available: !item.is_available }, qSale))
   function paintSummary() {
     sName.textContent = form.elements.name.value.trim() || item.name
-    const pr = parsePrice(form.elements.price.value)
-    sPrice.textContent = pr.ok && pr.value != null ? formatPrice(pr.value) : 'Fiyat yok'
-    const on = form.elements.is_available.checked
-    sTag.textContent = on ? '' : 'Tükendi'
-    sTag.hidden = on
+    qPrice.value = priceText()
+    qSave.hidden = true
+    qPrice.setAttribute('aria-invalid', 'false')
+    qSale.setAttribute('aria-checked', String(item.is_available))
+    qSale.textContent = item.is_available ? 'Satışta' : 'Tükendi'
     sMissing.hidden = !contentMissing(item)
   }
   paintSummary()
   return el('li', {},
     el('details', { class: 'admin-item' },
-      el('summary', {}, thumb, sName, sMissing, sTag, sPrice, el('span', { class: 'row-chev', 'aria-hidden': 'true' })),
-      form))
+      el('summary', {}, thumb, sName, sMissing, el('span', { class: 'row-chev', 'aria-hidden': 'true' })),
+      form),
+    quick)
 }
 
 function categoryBlock(cat, refresh) {
@@ -401,7 +439,7 @@ async function renderEditor() {
   app.replaceChildren(
     pageMsg,
     tabs,
-    el('p', { class: 'hint' }, 'Bir ürüne dokunun, düzenleyip "Kaydet"e basın. Sıra numarası küçük olan menüde üstte görünür.'),
+    el('p', { class: 'hint' }, 'Fiyatı ve satış durumunu satırdan değiştirin; diğer bilgiler için ürün adına dokunun. Sıra numarası küçük olan menüde üstte görünür.'),
     panel,
   )
   show(current)

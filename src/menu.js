@@ -118,14 +118,17 @@ function addToOrder(id, n = 1) {
   saveOrder()
 }
 const orderLines = () => Object.entries(order).map(([id, q]) => ({ item: byId.get(id), q })).filter((l) => l.item)
-const orderTotal = () => orderLines().reduce((s, l) => s + (Number(l.item.price) || 0) * l.q, 0)
+// Sonradan tükenen ürün listede uyarıyla kalır; toplama ve garson ekranına girmez
+const okLines = () => orderLines().filter((l) => l.item.is_available)
+const orderTotal = () => okLines().reduce((s, l) => s + (Number(l.item.price) || 0) * l.q, 0)
 
 function renderOrderBar() {
   const lines = orderLines()
-  const count = lines.reduce((s, l) => s + l.q, 0)
-  $('#orderbar').hidden = count === 0
-  document.body.classList.toggle('has-order', count > 0)
-  $('#orderbar-count').textContent = `${count} ürün`
+  const count = okLines().reduce((s, l) => s + l.q, 0)
+  const gone = lines.filter((l) => !l.item.is_available).length
+  $('#orderbar').hidden = lines.length === 0
+  document.body.classList.toggle('has-order', lines.length > 0)
+  $('#orderbar-count').textContent = `${count} ürün${gone ? ` · ${gone} tükendi` : ''}`
   $('#orderbar-total').textContent = formatPrice(orderTotal()) ?? ''
 }
 
@@ -139,15 +142,19 @@ function stepper(id, q, onChange) {
 }
 
 const orderDlg = $('#order')
+let orderMode = 'list'
 function renderOrderSheet(mode = 'list') {
   const body = $('#order-body')
   const lines = orderLines()
   if (!lines.length) { orderDlg.close(); return }
-  if (mode === 'waiter') {
+  const ready = okLines()
+  const gone = lines.length - ready.length
+  orderMode = mode === 'waiter' && ready.length ? 'waiter' : 'list'
+  if (orderMode === 'waiter') {
     body.replaceChildren(
       el('div', { class: 'waiter' },
-        el('p', { class: 'waiter-kicker' }, `${CAFE.name} · sipariş`),
-        el('ul', {}, ...lines.map((l) => el('li', {}, el('strong', {}, `${l.q} ×`), ' ', l.item.name))),
+        el('p', { class: 'waiter-kicker', id: 'order-title' }, `${CAFE.name} · sipariş`),
+        el('ul', {}, ...ready.map((l) => el('li', {}, el('strong', {}, `${l.q} ×`), ' ', l.item.name))),
         avoid.length ? el('p', { class: 'waiter-avoid' }, 'Alerjim var: ', el('strong', {}, allergenNames(avoid).join(', '))) : null,
         el('p', { class: 'waiter-total' }, 'Toplam ', el('strong', {}, formatPrice(orderTotal()))),
         el('button', { type: 'button', class: 'btn-ghost', onclick: () => renderOrderSheet('list') }, 'Listeye dön'),
@@ -155,24 +162,26 @@ function renderOrderSheet(mode = 'list') {
     )
     return
   }
-  body.replaceChildren(
+  body.replaceChildren(...[
     el('h3', { id: 'order-title' }, 'Masam'),
     el('p', { class: 'hint' }, 'Seçtiklerin burada durur. Hazır olunca garsona göster; sipariş buradan gönderilmez.'),
-    el('ul', { class: 'order-list' }, ...lines.map((l) => el('li', {},
+    gone ? el('p', { class: 'gone-note', role: 'status' }, `${gone} ürün tükendi, toplama eklenmedi.`) : null,
+    el('ul', { class: 'order-list' }, ...lines.map((l) => el('li', { class: l.item.is_available ? null : 'gone' },
       img(l.item),
-      el('span', { class: 'txt' }, el('span', { class: 'name' }, l.item.name), priceNode(l.item)),
-      stepper(l.item.id, l.q, () => renderOrderSheet('list')),
+      el('span', { class: 'txt' }, el('span', { class: 'name' }, l.item.name), l.item.is_available ? priceNode(l.item) : el('span', { class: 'soldout-tag' }, 'Tükendi')),
+      l.item.is_available ? stepper(l.item.id, l.q, () => renderOrderSheet('list'))
+        : el('button', { type: 'button', class: 'btn-ghost', 'aria-label': `${l.item.name} listeden çıkar`, onclick: () => { addToOrder(l.item.id, -l.q); renderOrderSheet('list') } }, 'Çıkar'),
     ))),
     el('div', { class: 'order-sum' }, el('span', {}, 'Toplam'), el('strong', {}, formatPrice(orderTotal()))),
     el('div', { class: 'order-actions' },
       el('button', { type: 'button', class: 'btn-ghost', onclick: () => { order = {}; saveOrder(); orderDlg.close() } }, 'Temizle'),
-      el('button', { type: 'button', class: 'btn-main', onclick: () => renderOrderSheet('waiter') }, 'Garsona göster'),
+      el('button', { type: 'button', class: 'btn-main', disabled: !ready.length, onclick: () => { renderOrderSheet('waiter'); refresh() } }, 'Garsona göster'),
     ),
-  )
+  ].filter(Boolean))
 }
 orderDlg.addEventListener('click', (e) => { if (e.target === orderDlg) orderDlg.close() })
 $('#order-close').addEventListener('click', () => orderDlg.close())
-$('#orderbar').addEventListener('click', () => { renderOrderSheet('list'); orderDlg.showModal() })
+$('#orderbar').addEventListener('click', () => { renderOrderSheet('list'); orderDlg.showModal(); refresh() })
 
 // ---------- Ürün ayrıntısı ----------
 const sheet = $('#sheet')
@@ -345,9 +354,41 @@ function trackActive() {
   const obs = tabObs = new IntersectionObserver((entries) => {
     const top = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0]
     if (top) set(top.target.id)
-  }, { rootMargin: '-80px 0px -55% 0px' })
+  }, { rootMargin: '-16px 0px -55% 0px' })
   document.querySelectorAll('section.cat').forEach((s) => obs.observe(s))
 }
+
+// ---------- Güncel kalma ----------
+let snapshot = ''
+function show(cats) {
+  snapshot = JSON.stringify(cats)
+  ALL = cats.flatMap((c) => c.items ?? [])
+  byId.clear()
+  for (const i of ALL) byId.set(i.id, i)
+  for (const id of Object.keys(order)) if (!byId.has(id)) delete order[id]
+  renderAvoid(cats)
+  renderMoods()
+  renderFeatured()
+  renderMenu(cats)
+  renderOrderBar()
+}
+// Açık menüde fiyat ya da "Tükendi" değişmiş olabilir: sayfaya dönünce ve Masam açılınca yeniden bak.
+// Bağlantı yoksa eldeki menü kalır.
+let refreshing = false
+async function refresh() {
+  if (refreshing || !snapshot) return
+  refreshing = true
+  try {
+    const cats = await loadMenu()
+    if (JSON.stringify(cats) === snapshot) return
+    show(cats)
+    if (orderDlg.open) renderOrderSheet(orderMode)
+  } catch (err) {
+    console.warn('Menü yenilenemedi', err)
+  } finally { refreshing = false }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh() })
+if (DEMO) window.addEventListener('storage', refresh) // panel aynı tarayıcıda başka sekmede
 
 async function main() {
   const bg = $('#bg')
@@ -357,15 +398,7 @@ async function main() {
   renderFooter()
   const box = $('#menu')
   try {
-    const cats = await loadMenu()
-    ALL = cats.flatMap((c) => c.items ?? [])
-    for (const i of ALL) byId.set(i.id, i)
-    for (const id of Object.keys(order)) if (!byId.has(id)) delete order[id]
-    renderAvoid(cats)
-    renderMoods()
-    renderFeatured()
-    renderMenu(cats)
-    renderOrderBar()
+    show(await loadMenu())
   } catch (err) {
     console.error(err)
     box.replaceChildren(el('p', { class: 'state', role: 'alert' }, 'Menü şu an yüklenemedi. Lütfen sayfayı yenileyin.'))
