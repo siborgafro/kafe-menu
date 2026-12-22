@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Menü paneli</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500&display=swap">
+  <link rel="stylesheet" href="../src/styles.css">
+</head>
+<body>
+  <div id="demo-note" class="sample-note" hidden>
+    <strong>Demo modu:</strong> Supabase bağlı değil. Değişiklikler yalnız bu tarayıcıda saklanır, giriş istenmez.
+    <button type="button" id="demo-reset" class="btn" style="min-height:auto;padding:0.125rem 0.5rem;margin-left:0.5rem">Örnek veriyi sıfırla</button>
+  </div>
+  <header class="admin-top">
+    <h1>Menü paneli <span id="cafe-name"></span></h1>
+    <div>
+      <a href="../index.html">Menüye dön</a>
+      <button type="button" id="logout" class="btn" hidden>Çıkış</button>
+    </div>
+  </header>
+  <main id="app" class="admin">
+    <p class="state">Yükleniyor…</p>
+  </main>
+  <dialog id="ask" class="ask" aria-labelledby="ask-text">
+    <form method="dialog">
+      <p id="ask-text"></p>
+      <div class="ask-actions">
+        <button class="btn" value="cancel">Vazgeç</button>
+        <button class="btn btn-danger" value="ok">Evet, sil</button>
+      </div>
+    </form>
+  </dialog>
+  <script type="module" src="../src/admin.js"></script>
+</body>
+</html>

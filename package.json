@@ -1,0 +1,22 @@
+{
+  "name": "kafe-menu",
+  "version": "1.0.0",
+  "description": "Kafe QR menü sitesi ve personel paneli (Supabase)",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "qr": "node scripts/qr.mjs"
+  },
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.121.0"
+  },
+  "devDependencies": {
+    "qrcode": "^1.5.4",
+    "vite": "^8.4.5"
+  },
+  "private": true
+}
