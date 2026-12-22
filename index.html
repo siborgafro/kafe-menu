@@ -33,6 +33,12 @@
   <nav class="tabs-wrap" aria-label="Kategoriler">
     <div class="tabs glass" id="tabs"></div>
   </nav>
+  <details class="avoid glass" id="avoid" hidden>
+    <summary id="avoid-sum">Alerjenim var</summary>
+    <p class="avoid-hint">Uzak durduklarını seç, içeren ürünler menüden gizlensin.</p>
+    <div class="avoid-chips" id="avoid-chips" role="group" aria-label="Uzak durduğum alerjenler"></div>
+    <p class="avoid-note" id="avoid-note" role="status" aria-live="polite"></p>
+  </details>
   <main id="menu" aria-busy="true">
     <p class="state">Menü yükleniyor…</p>
   </main>

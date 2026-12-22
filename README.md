@@ -61,6 +61,13 @@ py scripts\gorseller.py --sadece latte    # tek görseli yeniden üret
 Yalnız "girişli kullanıcı" şartı yetmez: kayıt bir gün yanlışlıkla açılırsa yabancı biri hesap açıp menüyü
 değiştirebilirdi. `is_staff()` kontrolü bunu kapatır.
 
+## Bileşen ve alerjen bilgisi
+
+Alanlar: `ingredients`, `allergens` (14 grup, `src/allergens.js`), `has_alcohol`, `has_pork`, `kcal` (porsiyon başına).
+`allergens` boşsa (null) "girilmedi" demektir: menüde "çalışana sor" yazar, alerjen süzgecinde gizlenir, panelde
+"İçerik eksik" görünür. "Alerjen yok" panelde ayrıca işaretlenir (`{}`). Tanıtım değerleri örnektir.
+Var olan bir Supabase projesinde bu sütunlar için `supabase/schema.sql` yeniden çalıştırılmalıdır.
+
 ## Yayına alma (Cloudflare Pages)
 
 1. Kodu bir GitHub deposuna gönder.

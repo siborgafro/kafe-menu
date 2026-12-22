@@ -38,6 +38,13 @@ alter table public.items add column if not exists is_hot     boolean not null de
 alter table public.items add column if not exists moods      text[] not null default '{}';               -- uyan, isin, serinle, tatli, sakin
 alter table public.items add column if not exists pairs_with uuid references public.items(id) on delete set null; -- "yanına iyi gider"
 
+-- Bileşen, alerjen ve enerji bilgisi (alerjen anahtarları: src/allergens.js)
+alter table public.items add column if not exists ingredients text check (char_length(ingredients) <= 600);
+alter table public.items add column if not exists allergens   text[] check (allergens <@ array['gluten', 'sut', 'yumurta', 'sert_kabuklu', 'yer_fistigi', 'soya', 'susam', 'balik', 'kabuklu', 'yumusakca', 'kereviz', 'hardal', 'sulfit', 'aci_bakla']::text[]); -- boş (null) = girilmedi, '{}' = yok
+alter table public.items add column if not exists has_alcohol boolean not null default false;
+alter table public.items add column if not exists has_pork    boolean not null default false;
+alter table public.items add column if not exists kcal        integer check (kcal between 0 and 5000); -- porsiyon başına
+
 create index if not exists items_category_idx on public.items (category_id, position);
 create index if not exists items_pairs_idx on public.items (pairs_with);
 

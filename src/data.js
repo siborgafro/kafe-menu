@@ -11,7 +11,7 @@ const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
 export const DEMO = !url || !key
 export const supabase = DEMO ? null : createClient(url, key)
 
-const DEMO_KEY = 'kafe-menu-demo-v4'
+const DEMO_KEY = 'kafe-menu-demo-v5'
 
 // public/ altındaki dosya: hem yerelde hem alt klasörde yayında doğru adres
 // (modül src/ ya da assets/ içinde; bir üst klasör sitenin köküdür. new URL() kullanılmıyor:
@@ -39,6 +39,11 @@ function demoSeed() {
       strength: it.strength ?? null,
       is_hot: it.is_hot ?? false,
       moods: it.moods ?? [],
+      ingredients: it.ingredients ?? null,
+      allergens: it.allergens ?? null,
+      has_alcohol: it.has_alcohol ?? false,
+      has_pork: it.has_pork ?? false,
+      kcal: it.kcal ?? null,
       pairs_with: it.pairs ?? null, // önce slug, aşağıda id'ye çevrilir
       slug: it.slug,
     }))
@@ -82,7 +87,7 @@ export async function loadMenu() {
   }
   const { data, error } = await supabase
     .from('categories')
-    .select('id, name, position, items(id, category_id, name, description, price, badge, is_available, position, image_url, strength, is_hot, moods, pairs_with)')
+    .select('id, name, position, items(id, category_id, name, description, price, badge, is_available, position, image_url, strength, is_hot, moods, pairs_with, ingredients, allergens, has_alcohol, has_pork, kcal)')
     .order('position')
     .order('position', { referencedTable: 'items' })
   if (error) throw error
@@ -132,6 +137,11 @@ export async function saveItem(item) {
     is_hot: Boolean(item.is_hot),
     moods: item.moods ?? [],
     pairs_with: item.pairs_with || null,
+    ingredients: item.ingredients || null,
+    allergens: item.allergens ?? null, // null = girilmedi, [] = yok
+    has_alcohol: Boolean(item.has_alcohol),
+    has_pork: Boolean(item.has_pork),
+    kcal: item.kcal ?? null,
     is_available: item.is_available,
     position: item.position,
   }

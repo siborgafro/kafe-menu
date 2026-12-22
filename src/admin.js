@@ -4,6 +4,7 @@ import {
 } from './data.js'
 import { CAFE_NAME } from './config.js'
 import { MOODS } from './demo-menu.js'
+import { ALLERGENS } from './allergens.js'
 
 let ALL_ITEMS = [] // "yanına iyi gider" seçimi için
 import { el } from './dom.js'
@@ -109,6 +110,33 @@ function extrasFields(item) {
     moods)
 }
 
+// Bileşen, alerjen, kalori. "Alerjen yok" ayrı işaretlenir: boş bırakmak "bilinmiyor" demektir.
+const contentMissing = (i) => !i.ingredients || i.allergens == null
+function contentFields(item) {
+  const check = (name, value, label, checked, hint) => {
+    const id = nextId(name)
+    return el('label', { class: 'check', for: id }, el('input', { type: 'checkbox', id, name, value, checked }),
+      el('span', {}, label, hint ? el('small', {}, ` (${hint})`) : null))
+  }
+  const boxes = ALLERGENS.map((a) => check('allergen', a.key, a.label, item.allergens?.includes(a.key) ?? false, a.hint))
+  const none = check('no_allergen', '1', 'Alerjen yok, kontrol ettim', item.allergens?.length === 0)
+  const noneBox = none.querySelector('input')
+  const allergenBoxes = boxes.map((b) => b.querySelector('input'))
+  noneBox.addEventListener('change', () => { if (noneBox.checked) allergenBoxes.forEach((b) => { b.checked = false }) })
+  allergenBoxes.forEach((b) => b.addEventListener('change', () => { if (b.checked) noneBox.checked = false }))
+  return el('details', { class: 'content-fields' },
+    el('summary', {}, 'Bileşen ve alerjen bilgisi'),
+    field({ label: 'Bileşenler', name: 'ingredients', value: item.ingredients ?? '', textarea: true, attrs: { maxlength: 600, rows: 2, placeholder: 'örn. Süt, espresso, şeker' } }),
+    el('fieldset', { class: 'moods-field' }, el('legend', {}, 'İçerdiği alerjenler'), none, ...boxes),
+    el('fieldset', { class: 'moods-field' }, el('legend', {}, 'Ayrıca içeriyorsa'),
+      check('has_alcohol', '1', 'Alkol', item.has_alcohol ?? false), check('has_pork', '1', 'Domuz kaynaklı bileşen', item.has_pork ?? false)),
+    field({ label: 'Kalori (kcal, porsiyon başına)', name: 'kcal', value: item.kcal ?? '', attrs: { inputmode: 'numeric', placeholder: 'örn. 190' } }))
+}
+function readAllergens(form) {
+  const keys = [...form.querySelectorAll('input[name=allergen]:checked')].map((c) => c.value)
+  return keys.length || form.elements.no_allergen.checked ? keys : null
+}
+
 // ---------- Giriş ----------
 function renderLogin() {
   const msg = msgBox()
@@ -150,6 +178,7 @@ function itemForm(item, categoryId, onChanged) {
     field({ label: 'Sıra', name: 'position', type: 'number', value: item.position ?? 0, attrs: { step: 1 } }),
     field({ label: 'Açıklama', name: 'description', value: item.description ?? '', textarea: true, cls: 'desc', attrs: { maxlength: 240, rows: 2 } }),
     extrasFields(item),
+    contentFields(item),
     el('div', { class: 'actions' },
       el('label', { class: 'check', for: avId },
         el('input', { type: 'checkbox', id: avId, name: 'is_available', checked: item.is_available ?? true }),
@@ -168,6 +197,10 @@ function itemForm(item, categoryId, onChanged) {
     if (!setError(form, 'name', name ? '' : 'Ürün adı gerekli.')) return
     const price = parsePrice(form.elements.price.value)
     if (!setError(form, 'price', price.ok ? '' : 'Fiyatı sayı olarak yazın (örn. 85 ya da 85,50).')) return
+    const kcal = form.elements.kcal.value.trim()
+    const kcalOk = kcal === '' || (/^\d+$/.test(kcal) && Number(kcal) <= 5000)
+    if (!kcalOk) form.querySelector('.content-fields').open = true
+    if (!setError(form, 'kcal', kcalOk ? '' : 'Kaloriyi tam sayı olarak yazın (örn. 190).')) return
     await busy(form.querySelector('[type=submit]'), async () => {
       try {
         const saved = {
@@ -183,6 +216,11 @@ function itemForm(item, categoryId, onChanged) {
           strength: form.elements.strength.value === '' ? null : Number(form.elements.strength.value),
           moods: [...form.querySelectorAll('input[name=mood]:checked')].map((c) => c.value),
           pairs_with: form.elements.pairs_with.value || null,
+          ingredients: form.elements.ingredients.value.trim() || null,
+          allergens: readAllergens(form),
+          has_alcohol: form.elements.has_alcohol.checked,
+          has_pork: form.elements.has_pork.checked,
+          kcal: kcal === '' ? null : Number(kcal),
         }
         await saveItem(saved)
         if (isNew) return onChanged(name)
@@ -215,6 +253,7 @@ function itemForm(item, categoryId, onChanged) {
   const sName = el('span', { class: 'row-name' })
   const sPrice = el('span', { class: 'row-price' })
   const sTag = el('span', { class: 'row-tag' })
+  const sMissing = el('span', { class: 'row-tag missing' }, 'İçerik eksik')
   function paintSummary() {
     sName.textContent = form.elements.name.value.trim() || item.name
     const pr = parsePrice(form.elements.price.value)
@@ -222,11 +261,12 @@ function itemForm(item, categoryId, onChanged) {
     const on = form.elements.is_available.checked
     sTag.textContent = on ? '' : 'Tükendi'
     sTag.hidden = on
+    sMissing.hidden = !contentMissing(item)
   }
   paintSummary()
   return el('li', {},
     el('details', { class: 'admin-item' },
-      el('summary', {}, thumb, sName, sTag, sPrice, el('span', { class: 'row-chev', 'aria-hidden': 'true' })),
+      el('summary', {}, thumb, sName, sMissing, sTag, sPrice, el('span', { class: 'row-chev', 'aria-hidden': 'true' })),
       form))
 }
 

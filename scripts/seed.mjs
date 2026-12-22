@@ -9,8 +9,8 @@ const out = ['-- Tanıtım verisi (Kuytu Kahve). Üretildi: scripts/seed.mjs', '
 DEMO_MENU.forEach((c, ci) => {
   out.push(`insert into public.categories (name, position) values (${q(c.name)}, ${ci + 1});`)
   c.items.forEach((it, ii) => {
-    out.push(`insert into public.items (category_id, name, description, price, badge, is_available, position, image_url, strength, is_hot, moods)
-  select id, ${q(it.name)}, ${q(it.description)}, ${it.price ?? 'null'}, ${q(it.badge)}, true, ${ii + 1}, ${q(`menu/${it.slug}.webp`)}, ${it.strength ?? 'null'}, ${it.is_hot ? 'true' : 'false'}, ${arr(it.moods)}
+    out.push(`insert into public.items (category_id, name, description, price, badge, is_available, position, image_url, strength, is_hot, moods, ingredients, allergens, kcal)
+  select id, ${q(it.name)}, ${q(it.description)}, ${it.price ?? 'null'}, ${q(it.badge)}, true, ${ii + 1}, ${q(`menu/${it.slug}.webp`)}, ${it.strength ?? 'null'}, ${it.is_hot ? 'true' : 'false'}, ${arr(it.moods)}, ${q(it.ingredients)}, ${it.allergens ? arr(it.allergens) : 'null'}, ${it.kcal ?? 'null'}
   from public.categories where name = ${q(c.name)};`)
   })
 })

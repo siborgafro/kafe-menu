@@ -276,3 +276,11 @@ details.admin-item > form { padding: 1rem; }
 .cat-form .grow { flex: 1 1 14rem; }
 .cat-form .pos { width: 5.5rem; }
 .admin-cat .new-cat { border: 0; border-radius: 0; }
+
+/* Bileşen ve alerjen alanları */
+.content-fields { grid-column: 1 / -1; border: 1px solid var(--line); border-radius: var(--r-md); margin-bottom: 0.75rem; padding: 0 0.75rem; }
+.content-fields > summary { cursor: pointer; padding: 0.625rem 0; font-size: 0.9375rem; font-weight: 500; }
+.content-fields .moods-field { margin-bottom: 0.75rem; }
+.content-fields .check input { flex: none; }
+.content-fields small { color: var(--muted); }
+.row-tag.missing { color: var(--notice-ink); background: var(--notice-bg); border-color: var(--line); white-space: nowrap; }

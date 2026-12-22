@@ -1,6 +1,7 @@
 import { loadMenu, formatPrice, DEMO, asset } from './data.js'
 import { CAFE } from './config.js'
 import { MOODS } from './demo-menu.js'
+import { ALLERGENS, allergenNames } from './allergens.js'
 import { el } from './dom.js'
 
 const $ = (sel) => document.querySelector(sel)
@@ -52,6 +53,46 @@ function strengthNode(item) {
   const dots = el('span', { class: 'dots', role: 'img', 'aria-label': `5 üzerinden ${item.strength}` })
   for (let i = 1; i <= 5; i++) dots.append(el('i', { class: i <= item.strength ? 'on' : '' }))
   return el('div', { class: 'spec' }, el('span', {}, 'Sertlik'), dots)
+}
+
+// ---------- Alerjen ----------
+const AVOID_KEY = 'kafe-menu-alerjen'
+let avoid = []
+try { avoid = JSON.parse(sessionStorage.getItem(AVOID_KEY)) || [] } catch { avoid = [] }
+// Bilgisi girilmemiş ürün güvenli sayılmaz: süzgeç açıkken o da gizlenir
+const suits = (i) => !avoid.length || (i.allergens != null && !i.allergens.some((a) => avoid.includes(a)))
+
+function contentNode(item) {
+  const names = allergenNames(item.allergens)
+  const extra = [item.has_alcohol && 'alkol', item.has_pork && 'domuz kaynaklı bileşen'].filter(Boolean)
+  const row = (k, v, cls) => el('div', { class: cls }, el('dt', {}, k), el('dd', {}, v))
+  return el('dl', { class: 'content' },
+    item.ingredients ? row('Bileşenler', item.ingredients) : null,
+    row('Alerjenler', item.allergens == null ? 'Bilgi girilmemiş, lütfen çalışanlarımıza sorun.' : names.length ? names.join(', ') : 'Bildirilen alerjen yok.', 'allergens'),
+    extra.length ? row('Ayrıca içerir', extra.join(', '), 'allergens') : null,
+    item.kcal != null ? row('Enerji', `${item.kcal} kcal / porsiyon`) : null)
+}
+
+function renderAvoid(cats) {
+  const box = $('#avoid')
+  const present = ALLERGENS.filter((a) => ALL.some((i) => i.allergens?.includes(a.key)))
+  avoid = avoid.filter((k) => present.some((a) => a.key === k))
+  if (!present.length) return
+  const chips = $('#avoid-chips')
+  const paint = () => {
+    for (const b of chips.children) b.setAttribute('aria-pressed', String(avoid.includes(b.dataset.key)))
+    const hiddenCount = ALL.filter((i) => !suits(i)).length
+    $('#avoid-sum').textContent = avoid.length ? `Gizlenen: ${allergenNames(avoid).join(', ')}` : 'Alerjenim var'
+    $('#avoid-note').textContent = avoid.length
+      ? `${hiddenCount} ürün gizlendi. Aynı mutfakta hazırlandığı için iz miktarda bulaşma olabilir; ciddi alerjin varsa çalışanlarımıza söyle.` : ''
+  }
+  chips.replaceChildren(...present.map((a) => el('button', { type: 'button', class: 'chip glass', 'data-key': a.key, onclick: () => {
+    avoid = avoid.includes(a.key) ? avoid.filter((k) => k !== a.key) : [...avoid, a.key]
+    try { sessionStorage.setItem(AVOID_KEY, JSON.stringify(avoid)) } catch { /* yoksay */ }
+    paint(); renderMoods(); renderFeatured(); renderMenu(cats)
+  } }, a.label)))
+  paint()
+  box.hidden = false
 }
 
 // ---------- Saat ----------
@@ -107,6 +148,7 @@ function renderOrderSheet(mode = 'list') {
       el('div', { class: 'waiter' },
         el('p', { class: 'waiter-kicker' }, `${CAFE.name} · sipariş`),
         el('ul', {}, ...lines.map((l) => el('li', {}, el('strong', {}, `${l.q} ×`), ' ', l.item.name))),
+        avoid.length ? el('p', { class: 'waiter-avoid' }, 'Alerjim var: ', el('strong', {}, allergenNames(avoid).join(', '))) : null,
         el('p', { class: 'waiter-total' }, 'Toplam ', el('strong', {}, formatPrice(orderTotal()))),
         el('button', { type: 'button', class: 'btn-ghost', onclick: () => renderOrderSheet('list') }, 'Listeye dön'),
       ),
@@ -135,7 +177,8 @@ $('#orderbar').addEventListener('click', () => { renderOrderSheet('list'); order
 // ---------- Ürün ayrıntısı ----------
 const sheet = $('#sheet')
 function openItem(item) {
-  const pair = item.pairs_with ? byId.get(item.pairs_with) : null
+  const paired = item.pairs_with ? byId.get(item.pairs_with) : null
+  const pair = paired && suits(paired) ? paired : null
   // Adet seçimi: önce kaç tane, sonra tek dokunuşla masaya
   let qty = 1
   const qtyOut = el('output', { 'aria-live': 'polite' }, '1')
@@ -177,6 +220,7 @@ function openItem(item) {
         img(pair),
         el('span', { class: 'txt' }, el('span', { class: 'pair-k' }, 'Yanına iyi gider'), el('span', { class: 'name' }, pair.name)),
         priceNode(pair)) : null,
+      contentNode(item),
     ),
   )
   $('#sheet-body').scrollTop = 0
@@ -202,29 +246,30 @@ function miniCard(it) {
     img(it), el('span', { class: 'name' }, it.name), priceNode(it))
 }
 
+let mood = null // seçili ruh hâli; alerjen süzgeci değişince korunur
 function renderMoods() {
-  const usable = MOODS.filter((m) => ALL.some((i) => i.moods?.includes(m.key) && i.is_available))
+  const fits = (m) => ALL.filter((i) => i.moods?.includes(m.key) && i.is_available && suits(i))
+  const usable = MOODS.filter((m) => fits(m).length)
+  $('#moods').hidden = !usable.length
   if (!usable.length) return
   const chips = $('#mood-chips')
   const out = $('#mood-out')
-  let current = null
-  const select = (m) => {
-    current = current === m.key ? null : m.key
-    for (const b of chips.children) b.setAttribute('aria-pressed', String(b.dataset.key === current))
-    if (!current) { out.hidden = true; return }
-    const picks = ALL.filter((i) => i.moods?.includes(m.key) && i.is_available)
+  const show = (m) => {
+    for (const b of chips.children) b.setAttribute('aria-pressed', String(b.dataset.key === m?.key))
+    if (!m) { out.hidden = true; return }
+    const picks = fits(m)
       .sort((a, b) => (b.badge ? 1 : 0) - (a.badge ? 1 : 0)).slice(0, 6)
     out.replaceChildren(el('p', { class: 'mood-line' }, m.line), el('div', { class: 'mini-rail' }, ...picks.map(miniCard)))
     out.hidden = false
   }
   chips.replaceChildren(...usable.map((m) =>
-    el('button', { type: 'button', class: 'chip glass', 'data-key': m.key, 'aria-pressed': 'false', onclick: () => select(m) }, m.label)))
-  $('#moods').hidden = false
+    el('button', { type: 'button', class: 'chip glass', 'data-key': m.key, 'aria-pressed': 'false', onclick: () => { mood = mood === m.key ? null : m.key; show(mood ? m : null) } }, m.label)))
+  show(usable.find((m) => m.key === mood) ?? null)
 }
 
 function renderFeatured() {
-  const picks = ALL.filter((i) => i.badge && i.is_available && i.image_url)
-  if (!picks.length) return
+  const picks = ALL.filter((i) => i.badge && i.is_available && i.image_url && suits(i))
+  $('#featured').hidden = !picks.length
   $('#rail').replaceChildren(...picks.map((it) =>
     el('button', { type: 'button', class: 'feat glass', onclick: () => openItem(it), 'aria-label': `${it.name}, ${formatPrice(it.price) ?? ''}` },
       el('span', { class: 'feat-photo' }, img(it, '', true), it.is_hot ? steam() : null),
@@ -233,9 +278,13 @@ function renderFeatured() {
         el('span', { class: 'row' }, el('span', { class: 'name' }, it.name), priceNode(it)),
       ),
     )))
-  $('#featured').hidden = false
 }
 
+const contains = (i) => {
+  const all = [...allergenNames(i.allergens), i.has_alcohol && 'Alkol', i.has_pork && 'Domuz kaynaklı bileşen'].filter(Boolean)
+  const text = all.length ? `İçerir: ${all.join(', ')}` : null
+  return i.allergens == null ? [text, 'Alerjen: çalışana sor'].filter(Boolean).join(' · ') : text
+}
 function renderItem(item) {
   const soldout = !item.is_available
   return el('li', {},
@@ -244,6 +293,7 @@ function renderItem(item) {
       el('span', { class: 'txt' },
         el('span', { class: 'name' }, item.name),
         item.description ? el('span', { class: 'desc' }, item.description) : null,
+        el('span', { class: 'has' }, contains(item)),
         soldout ? el('span', { class: 'soldout-tag' }, 'Tükendi')
           : item.badge ? el('span', { class: 'badge' }, item.badge) : null,
       ),
@@ -255,9 +305,10 @@ function renderItem(item) {
 function renderMenu(categories) {
   const main = $('#menu')
   const tabs = $('#tabs')
-  const visible = categories.filter((c) => c.items?.length)
+  const visible = categories.map((c) => ({ ...c, items: (c.items ?? []).filter(suits) })).filter((c) => c.items.length)
   if (!visible.length) {
-    main.replaceChildren(el('p', { class: 'state' }, 'Menü hazırlanıyor.'))
+    main.replaceChildren(el('p', { class: 'state' }, avoid.length ? 'Seçimine uyan ürün yok. Çalışanlarımıza sorabilirsin.' : 'Menü hazırlanıyor.'))
+    tabs.replaceChildren()
     return
   }
   tabs.replaceChildren(...visible.map((c, i) => el('a', { href: `#kategori-${i + 1}` }, c.name)))
@@ -274,14 +325,16 @@ function renderFooter() {
   const card = el('div', { class: 'card glass' }, el('strong', {}, CAFE.name))
   if (CAFE.hours) card.append(el('span', {}, CAFE.hours))
   if (CAFE.address) card.append(el('span', {}, CAFE.address))
-  card.append(el('span', { style: 'color:var(--muted)' }, 'Alerjen bilgisi için çalışanlarımıza danışabilirsiniz.'))
+  card.append(el('span', { style: 'color:var(--muted)' }, 'Bileşen ve alerjen bilgisi için ürüne dokun ya da çalışanlarımıza sor.'))
   f.replaceChildren(card)
-  if (DEMO) f.append(el('p', { class: 'fine' }, 'Tanıtım menüsüdür: kafe adı, ürünler, fiyatlar ve görseller örnektir. ',
+  if (DEMO) f.append(el('p', { class: 'fine' }, 'Tanıtım menüsüdür: kafe adı, ürünler, fiyatlar, görseller, bileşen ve alerjen bilgileri örnektir. ',
     el('a', { href: 'admin/index.html', style: 'color:inherit' }, 'Personel paneli')))
 }
 
 // Kaydırırken etkin kategoriyi işaretle
+let tabObs = null
 function trackActive() {
+  tabObs?.disconnect()
   const links = [...document.querySelectorAll('#tabs a')]
   const set = (id) => links.forEach((a) => {
     const on = a.getAttribute('href') === `#${id}`
@@ -289,7 +342,7 @@ function trackActive() {
     if (on) a.scrollIntoView({ block: 'nearest', inline: 'center' })
   })
   set('kategori-1')
-  const obs = new IntersectionObserver((entries) => {
+  const obs = tabObs = new IntersectionObserver((entries) => {
     const top = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0]
     if (top) set(top.target.id)
   }, { rootMargin: '-80px 0px -55% 0px' })
@@ -308,6 +361,7 @@ async function main() {
     ALL = cats.flatMap((c) => c.items ?? [])
     for (const i of ALL) byId.set(i.id, i)
     for (const id of Object.keys(order)) if (!byId.has(id)) delete order[id]
+    renderAvoid(cats)
     renderMoods()
     renderFeatured()
     renderMenu(cats)
