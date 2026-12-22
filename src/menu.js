@@ -39,9 +39,9 @@ function priceNode(item) {
   return p ? el('span', { class: 'price' }, p) : el('span', { class: 'price none' }, 'Fiyat sorunuz')
 }
 
-function img(item, cls) {
+function img(item, cls, eager = false) {
   return item.image_url
-    ? el('img', { src: item.image_url, alt: '', loading: 'lazy', decoding: 'async', class: cls, width: 720, height: 720 })
+    ? el('img', { src: item.image_url, alt: '', loading: eager ? 'eager' : 'lazy', fetchpriority: eager ? 'high' : null, decoding: 'async', class: cls, width: 720, height: 720 })
     : el('span', { class: 'noimg', 'aria-hidden': 'true' })
 }
 
@@ -211,7 +211,7 @@ function renderFeatured() {
   if (!picks.length) return
   $('#rail').replaceChildren(...picks.map((it) =>
     el('button', { type: 'button', class: 'feat glass', onclick: () => openItem(it), 'aria-label': `${it.name}, ${formatPrice(it.price) ?? ''}` },
-      el('span', { class: 'feat-photo' }, img(it), it.is_hot ? steam() : null),
+      el('span', { class: 'feat-photo' }, img(it, '', true), it.is_hot ? steam() : null),
       el('span', { class: 'tag' }, it.badge),
       el('span', { class: 'meta' },
         el('span', { class: 'row' }, el('span', { class: 'name' }, it.name), priceNode(it)),
