@@ -13,13 +13,16 @@
   --gline: rgba(255, 240, 220, .14);
   --ghi: rgba(255, 245, 230, .22);
   --blur: blur(24px) saturate(160%);
-  --display: 'Fraunces', Georgia, serif;
+  --display: 'Fraunces', 'Fraunces Yedek', Georgia, serif;
   --body: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', system-ui, sans-serif;
   --r-sm: 12px; --r-md: 18px; --r-lg: 26px;
   --pad: 16px;
   --ease-out: cubic-bezier(.23, 1, .32, 1);
   --ease-drawer: cubic-bezier(.32, .72, 0, 1);
 }
+
+/* Yazı tipi inene kadar benzer genişlikte yedek: satır sayısı değişmez, sayfa kaymaz */
+@font-face { font-family: 'Fraunces Yedek'; src: local('Georgia Bold'), local('Georgia-Bold'); size-adjust: 92.6%; font-weight: 600; }
 
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -93,6 +96,9 @@ button, .tabs a, summary { user-select: none; -webkit-user-select: none; -webkit
 @media (hover: hover) and (pointer: fine) { .feat:hover { border-color: rgba(255, 240, 220, .28); } }
 .feat-photo { position: relative; display: block; }
 .feat img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3.4; object-fit: cover; }
+/* Menü gelene kadar bölümlerin yerini tutan boş kartlar */
+.bekle { pointer-events: none; overflow: hidden; }
+.bekle .feat-photo { aspect-ratio: 4 / 3.4; background: rgba(255, 240, 220, .06); }
 .feat .meta { padding: 12px 14px 14px; display: grid; gap: 2px; }
 .feat .name { font-weight: 600; font-size: 17px; }
 .feat .row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }

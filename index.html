@@ -8,6 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <title>Kuytu Kahve · Menü</title>
   <meta name="claude:search" content="Bir kafenin telefondan açılan QR menüsü: sıcak içecekler, soğuk içecekler ve tatlılar, fotoğraflı ürün listesi ve fiyatlar. Koyu kahve tonlarında, yarı saydam cam (Liquid Glass) kartlarla tasarlanmış; ürüne dokununca ayrıntısı açılır. Kafe menüsü, dijital menü, QR menü tanıtımı.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&display=swap">
@@ -22,14 +23,14 @@
     <p class="tagline" id="tagline"></p>
     <div class="info" id="info"></div>
   </header>
-  <section class="moods" id="moods" aria-labelledby="moods-h" hidden>
-    <h2 id="moods-h">Canın ne çekiyor?</h2>
-    <div class="chips" id="mood-chips"></div>
+  <section class="moods" id="moods" aria-labelledby="moods-h">
+    <h2 id="moods-h">Merhaba, canın ne çekiyor?</h2>
+    <div class="chips bekle" id="mood-chips" aria-hidden="true"><span class="chip glass" style="width:144px">&nbsp;</span><span class="chip glass" style="width:92px">&nbsp;</span><span class="chip glass" style="width:120px">&nbsp;</span></div>
     <div class="mood-out" id="mood-out" aria-live="polite" hidden></div>
   </section>
-  <section class="featured" id="featured" aria-labelledby="featured-h" hidden>
+  <section class="featured" id="featured" aria-labelledby="featured-h">
     <h2 id="featured-h">Öne çıkanlar</h2>
-    <div class="rail" id="rail"></div>
+    <div class="rail bekle" id="rail" aria-hidden="true"><span class="feat glass"><span class="feat-photo"></span><span class="meta"><span class="name">&nbsp;</span></span></span><span class="feat glass"><span class="feat-photo"></span><span class="meta"><span class="name">&nbsp;</span></span></span></div>
   </section>
   <nav class="tabs-wrap" aria-label="Kategoriler">
     <div class="tabs glass" id="tabs"></div>

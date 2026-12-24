@@ -255,6 +255,9 @@ function miniCard(it) {
     img(it), el('span', { class: 'name' }, it.name), priceNode(it))
 }
 
+// Bekleme görünümünü kaldırır (index.html'deki boş kartlar)
+const hazir = (e) => { e.classList.remove('bekle'); e.removeAttribute('aria-hidden') }
+
 let mood = null // seçili ruh hâli; alerjen süzgeci değişince korunur
 function renderMoods() {
   const fits = (m) => ALL.filter((i) => i.moods?.includes(m.key) && i.is_available && suits(i))
@@ -271,12 +274,14 @@ function renderMoods() {
     out.replaceChildren(el('p', { class: 'mood-line' }, m.line), el('div', { class: 'mini-rail' }, ...picks.map(miniCard)))
     out.hidden = false
   }
+  hazir(chips)
   chips.replaceChildren(...usable.map((m) =>
     el('button', { type: 'button', class: 'chip glass', 'data-key': m.key, 'aria-pressed': 'false', onclick: () => { mood = mood === m.key ? null : m.key; show(mood ? m : null) } }, m.label)))
   show(usable.find((m) => m.key === mood) ?? null)
 }
 
 function renderFeatured() {
+  hazir($('#rail'))
   const picks = ALL.filter((i) => i.badge && i.is_available && i.image_url && suits(i))
   $('#featured').hidden = !picks.length
   $('#rail').replaceChildren(...picks.map((it) =>
@@ -404,6 +409,7 @@ async function main() {
     show(await loadMenu())
   } catch (err) {
     console.error(err)
+    $('#moods').hidden = $('#featured').hidden = true
     box.replaceChildren(el('p', { class: 'state', role: 'alert' }, 'Menü şu an yüklenemedi. Lütfen sayfayı yenileyin.'))
   } finally {
     box.removeAttribute('aria-busy')
