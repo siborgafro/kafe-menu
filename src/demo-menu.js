@@ -5,7 +5,7 @@
 
 export const DEMO_CAFE = {
   name: 'Kuytu Kahve',
-  tagline: 'Mahallenin en sakin köşesi',
+  tagline: 'Közde Türk kahvesi, 18 saatlik cold brew, San Sebastian',
   hours: 'Her gün 08:00 – 23:00',
   address: 'Moda Cad. No: 18, Kadıköy',
 }
@@ -15,7 +15,7 @@ export const MOODS = [
   { key: 'uyan', label: 'Uyanmam lazım', line: 'Çift shot’lar sırada. Sertlik noktalarına bak, ne kadar dik istediğini sen seç.' },
   { key: 'isin', label: 'Isınayım', line: 'Avuçlarını ısıtacak fincanlar. Salep bu mevsimin yıldızı.' },
   { key: 'serinle', label: 'Serinleyeyim', line: 'Bol buz, uzun bardak. Cold brew 18 saattir seni bekliyor.' },
-  { key: 'tatli', label: 'Tatlı krizi', line: 'Kriz yönetimi bizde. Yanına ne gider, kartında yazıyor.' },
+  { key: 'tatli', label: 'Tatlı krizi', line: 'Tatlılar ve tatlı içecekler. Yanına ne gider, kartında yazıyor.' },
   { key: 'sakin', label: 'Sakin bir an', line: 'Kafeinsiz ya da hafif. Kitabını aç, acele yok.' },
 ]
 

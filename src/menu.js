@@ -240,14 +240,14 @@ sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close() }
 
 // ---------- Bölümler ----------
 function renderHero() {
-  $('#kicker').textContent = greeting()
+  $('#moods-h').textContent = `${greeting()}, canın ne çekiyor?`
   $('#cafe-name').textContent = CAFE.name
   document.title = `${CAFE.name} · Menü`
   $('#tagline').textContent = CAFE.tagline || ''
   $('#tagline').hidden = !CAFE.tagline
   const info = $('#info')
-  if (CAFE.hours) info.append(el('span', { class: 'glass' }, icon(ICON_CLOCK, 15), CAFE.hours))
-  if (CAFE.address) info.append(el('span', { class: 'glass' }, icon(ICON_PIN, 15), CAFE.address))
+  if (CAFE.hours) info.append(el('span', {}, icon(ICON_CLOCK, 15), CAFE.hours))
+  if (CAFE.address) info.append(el('span', {}, icon(ICON_PIN, 15), CAFE.address))
 }
 
 function miniCard(it) {
@@ -394,6 +394,9 @@ async function main() {
   const bg = $('#bg')
   bg.addEventListener('error', () => bg.remove())
   bg.src = asset('menu/arka-plan.webp')
+  const photo = $('#hero-photo')
+  photo.addEventListener('error', () => photo.remove())
+  if (photo.complete && !photo.naturalWidth) photo.remove()
   renderHero()
   renderFooter()
   const box = $('#menu')
